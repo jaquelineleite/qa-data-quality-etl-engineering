@@ -3,6 +3,9 @@ import base64
 import hashlib
 import json
 import os
+import time
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError, URLError
@@ -17,7 +20,23 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def publish_incident(audit, scope, *, opener=None):
+def retry_delay(headers, attempt):
+    delay = 2 ** attempt
+    value = headers.get("Retry-After") if headers else None
+    if value:
+        try:
+            requested = int(value)
+        except ValueError:
+            try:
+                requested = (parsedate_to_datetime(value) -
+                             datetime.now(timezone.utc)).total_seconds()
+            except (ValueError, TypeError, OverflowError):
+                requested = 0
+        delay = max(delay, requested)
+    return delay
+
+
+def publish_incident(audit, scope, *, opener=None, sleep=None):
     if audit["reconciliation_status"] == "PASSED":
         return {"status": "skipped"}
     if audit["reconciliation_status"] != "FAILED" or not scope.strip():
@@ -37,14 +56,29 @@ def publish_incident(audit, scope, *, opener=None):
                "Content-Type": "application/json"}
     transport = opener or build_opener(NoRedirect())
 
+    pause = sleep if sleep is not None else time.sleep
+
     def request(method, target, payload=None):
         data = None if payload is None else json.dumps(payload).encode()
-        try:
-            with transport.open(Request(target, data=data, headers=headers,
-                                        method=method), timeout=15) as response:
-                return json.load(response)["result"]
-        except (HTTPError, URLError, TimeoutError, ValueError, KeyError) as exc:
-            raise ServiceNowError("ServiceNow request failed") from None
+        attempts = 3 if method == "GET" else 1
+        for attempt in range(attempts):
+            delay = 2 ** attempt
+            try:
+                with transport.open(Request(target, data=data, headers=headers,
+                                            method=method), timeout=15) as response:
+                    return json.load(response)["result"]
+            except HTTPError as exc:
+                retryable = exc.code in (429, 500, 502, 503, 504)
+                delay = retry_delay(exc.headers, attempt)
+                exc.close()
+            except (URLError, TimeoutError) as exc:
+                retryable = isinstance(exc, TimeoutError) or isinstance(
+                    getattr(exc, "reason", None), TimeoutError)
+            except (ValueError, KeyError):
+                retryable = False
+            if not retryable or attempt + 1 == attempts or delay > 30:
+                raise ServiceNowError("ServiceNow request failed") from None
+            pause(delay)
 
     query = urlencode({"sysparm_query": f"correlation_id={key}^active=true",
                        "sysparm_fields": "sys_id,number", "sysparm_limit": "1"})
