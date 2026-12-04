@@ -16,17 +16,16 @@ class IncidentMetrics:
         self._publication_duration = 0.0
         self._publication_calls = 0
 
-    def record(self, outcome, duration):
+    def record(self, outcome, duration, publication_duration=None):
         if outcome not in OUTCOMES:
             outcome = "error"
         with self._lock:
             self._counts[outcome] += 1
             self._duration += max(0.0, duration)
 
-    def record_publication(self, duration):
-        with self._lock:
-            self._publication_calls += 1
-            self._publication_duration += max(0.0, duration)
+            if publication_duration is not None:
+                self._publication_calls += 1
+                self._publication_duration += max(0.0, publication_duration)
 
     def snapshot(self):
         with self._lock:
