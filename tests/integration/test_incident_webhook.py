@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import pytest
 from etl.incident_webhook import application, handle, MAX_BODY
+from etl.incident_flow import run_flow
 
 SECRET = b"x" * 32
 NOW = 1796342400
@@ -31,12 +32,12 @@ def send(event):
 
 
 def test_review_only(event):
-    with patch("etl.incident_flow.publish_incident") as publisher:
+    with patch("etl.incident_webhook.run_flow", wraps=run_flow) as flow:
         code, result = send(event)
+        flow.assert_called_once_with(event["audit"], event["scope"])
     assert code == 200
     assert result["status"] == "review_required"
     assert "private-id" not in str(result)
-    publisher.assert_not_called()
 
 
 def test_pass(event):
