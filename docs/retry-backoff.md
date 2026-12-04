@@ -1,0 +1,3 @@
+# P2-07 — Retry e backoff
+
+A consulta GET de incidentes ServiceNow permite até três tentativas, com espera exponencial de 1 e 2 segundos para HTTP 429, 500, 502, 503, 504 e timeout. Retry-After (segundos ou data HTTP) amplia a espera; se exceder 30 segundos, a operação falha sem repetir antes do prazo solicitado. Outros erros falham imediatamente. POST nunca é repetido automaticamente: após resultado ambíguo, verificar a existência do incidente antes de nova publicação. A correlação não garante unicidade concorrente. Testes usam transporte e espera simulados; não validam instância real. O CI existente inclui tests/integration. A política cobre ServiceNow, não futuros conectores Jira/n8n.
