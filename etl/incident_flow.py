@@ -13,13 +13,15 @@ from etl.incident_metrics import METRICS
 def run_flow(audit, scope, *, approval=None, publish=False, publisher=publish_incident, metrics=METRICS):
     started = metrics.clock()
     outcome = "error"
+    publication_duration = None
 
     def timed_publisher(audit, scope):
+        nonlocal publication_duration
         publication_started = metrics.clock()
         try:
             return publisher(audit, scope)
         finally:
-            metrics.record_publication(metrics.clock() - publication_started)
+            publication_duration = metrics.clock() - publication_started
 
     try:
         result = _run_flow(audit, scope, approval=approval, publish=publish,
@@ -27,7 +29,7 @@ def run_flow(audit, scope, *, approval=None, publish=False, publisher=publish_in
         outcome = result["status"]
         return result
     finally:
-        metrics.record(outcome, metrics.clock() - started)
+        metrics.record(outcome, metrics.clock() - started, publication_duration)
 
 
 def _run_flow(audit, scope, *, approval, publish, publisher):
