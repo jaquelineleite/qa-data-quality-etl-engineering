@@ -49,7 +49,7 @@ def test_existing(config, audit):
     assert transport.open.call_count == 1
 
 
-@pytest.mark.parametrize("code", [401, 403, 429, 500])
+@pytest.mark.parametrize("code", [400, 401, 403, 404])
 def test_http_failure(config, audit, code):
     transport = Mock()
     transport.open.side_effect = HTTPError("https://example.com", code, "secret", {}, None)
@@ -64,3 +64,54 @@ def test_invalid_url(config, audit, monkeypatch):
     with pytest.raises(ServiceNowError):
         publish_incident(audit, "etl", opener=transport)
     transport.open.assert_not_called()
+
+
+@pytest.mark.parametrize("code", [429, 500, 502, 503, 504])
+def test_retry_exhaustion(config, audit, code):
+    transport, sleep = Mock(), Mock()
+    transport.open.side_effect = [
+        HTTPError("https://example.com", code, "secret", {}, None)
+        for _ in range(3)
+    ]
+    with pytest.raises(ServiceNowError, match="ServiceNow request failed"):
+        publish_incident(audit, "etl", opener=transport, sleep=sleep)
+    assert transport.open.call_count == 3
+    assert [call.args[0] for call in sleep.call_args_list] == [1, 2]
+    assert all(call.args[0].get_method() == "GET"
+               for call in transport.open.call_args_list)
+
+
+def test_retry_after_then_success(config, audit):
+    transport, sleep = Mock(), Mock()
+    transport.open.side_effect = [
+        HTTPError("https://example.com", 429, "", {"Retry-After": "7"}, None),
+        response([{"sys_id": "abc"}]),
+    ]
+    assert publish_incident(audit, "etl", opener=transport, sleep=sleep)["status"] == "existing"
+    sleep.assert_called_once_with(7)
+
+
+def test_retry_after_exceeds_budget(config, audit):
+    transport, sleep = Mock(), Mock()
+    transport.open.side_effect = HTTPError(
+        "https://example.com", 429, "", {"Retry-After": "120"}, None)
+    with pytest.raises(ServiceNowError):
+        publish_incident(audit, "etl", opener=transport, sleep=sleep)
+    sleep.assert_not_called()
+    assert transport.open.call_count == 1
+
+
+def test_post_timeout_is_not_retried(config, audit):
+    transport, sleep = Mock(), Mock()
+    transport.open.side_effect = [response([]), TimeoutError()]
+    with pytest.raises(ServiceNowError):
+        publish_incident(audit, "etl", opener=transport, sleep=sleep)
+    assert transport.open.call_count == 2
+    sleep.assert_not_called()
+
+
+def test_get_timeout_recovers(config, audit):
+    transport, sleep = Mock(), Mock()
+    transport.open.side_effect = [TimeoutError(), response([{"sys_id": "abc"}])]
+    assert publish_incident(audit, "etl", opener=transport, sleep=sleep)["status"] == "existing"
+    sleep.assert_called_once_with(1)
