@@ -546,3 +546,7 @@ Quality Assurance | Quality Engineering | Test Automation | Data Quality
 ## Decisões de arquitetura
 
 [ADRs do projeto](docs/adr/README.md).
+
+## Operação
+
+[Runbook operacional](docs/runbook.md).
