@@ -542,3 +542,7 @@ Este projeto está disponível sob a **MIT License**. Consulte o arquivo [`LICEN
 Quality Assurance | Quality Engineering | Test Automation | Data Quality
 
 ---
+
+## Decisões de arquitetura
+
+[ADRs do projeto](docs/adr/README.md).
