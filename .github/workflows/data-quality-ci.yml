@@ -117,7 +117,7 @@ jobs:
           docker compose run --rm --no-deps n8n import:workflow --input=/workflows/etl-review.json
           docker compose run --rm --no-deps n8n publish:workflow --id=EtlReviewLocal01
           docker compose up -d
-          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 2 http://127.0.0.1:5678/healthz/readiness
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 2 --max-time 3 http://127.0.0.1:5678/healthz/readiness
       - name: Exercitar o fluxo através do n8n
         run: |
           set -o pipefail
@@ -132,6 +132,9 @@ jobs:
           path: integrations/n8n/workflow-tests.log
           retention-days: 14
           if-no-files-found: ignore
+      - name: Mostrar diagnóstico dos containers
+        if: failure()
+        run: docker compose logs --tail 80
       - name: Remover serviços descartáveis
         if: always()
         run: docker compose down -v
