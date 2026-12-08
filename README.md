@@ -550,3 +550,7 @@ Quality Assurance | Quality Engineering | Test Automation | Data Quality
 ## Operação
 
 [Runbook operacional](docs/runbook.md).
+
+## Matriz de qualidade
+
+[Consultar a matriz e as evidências](docs/matriz-de-qualidade.md).
