@@ -1,0 +1,31 @@
+services:
+  etl-webhook:
+    image: python:3.12-slim
+    working_dir: /app
+    volumes:
+      - ../..:/app:ro
+    environment:
+      ETL_WEBHOOK_SECRET: ${ETL_WEBHOOK_SECRET:?Configure um segredo efêmero}
+      PYTHONDONTWRITEBYTECODE: "1"
+    command:
+      - python
+      - -c
+      - "from wsgiref.simple_server import make_server; from etl.incident_webhook import application; make_server('0.0.0.0', 8080, application).serve_forever()"
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:2.50.8
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_SECURE_COOKIE: "false"
+      EXECUTIONS_DATA_SAVE_ON_ERROR: none
+      EXECUTIONS_DATA_SAVE_ON_SUCCESS: none
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./etl-review.json:/workflows/etl-review.json:ro
+    depends_on:
+      - etl-webhook
+
+volumes:
+  n8n_data:

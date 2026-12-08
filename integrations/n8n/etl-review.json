@@ -1,0 +1,118 @@
+{
+  "id": "EtlReviewLocal01",
+  "name": "ETL incident review",
+  "active": false,
+  "nodes": [
+    {
+      "name": "Receive signed envelope",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "5459c42f-1964-4a35-a19f-f200d1b876a9",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "etl-review",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "6a43c5c8-18fd-4f3a-8477-63834d0971a3"
+    },
+    {
+      "name": "Forward to ETL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        250,
+        0
+      ],
+      "id": "964ffd03-748d-47a0-b783-641d1316dc63",
+      "parameters": {
+        "method": "POST",
+        "url": "http://etl-webhook:8080/webhooks/etl",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Webhook-Timestamp",
+              "value": "={{ String($json.body?.timestamp ?? '') }}"
+            },
+            {
+              "name": "X-Webhook-Signature",
+              "value": "={{ String($json.body?.signature ?? '') }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ typeof $json.body?.body === 'string' ? $json.body.body : '' }}",
+        "options": {
+          "timeout": 5000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Return ETL result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        500,
+        0
+      ],
+      "id": "6dc4913f-c61f-4c13-8d2e-4986d6e7df1e",
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.statusCode ? $json.body : {error: 'unavailable'} }}",
+        "options": {
+          "responseCode": "={{ $json.statusCode || 503 }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Receive signed envelope": {
+      "main": [
+        [
+          {
+            "node": "Forward to ETL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Forward to ETL": {
+      "main": [
+        [
+          {
+            "node": "Return ETL result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false
+  }
+}
