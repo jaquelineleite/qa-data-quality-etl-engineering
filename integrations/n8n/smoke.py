@@ -6,7 +6,7 @@ import json
 import os
 import time
 import unittest
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 BASE_URL = "http://127.0.0.1:5678"
@@ -28,7 +28,7 @@ def audit_result(status):
     }
 
 
-def request(body, *, signature=None, age=0):
+def request(body, *, signature=None, age=0, timeout=10):
     stamp = str(int(time.time()) - age)
     secret = os.environ["ETL_WEBHOOK_SECRET"].encode()
     envelope = {"body_base64": base64.b64encode(body.encode()).decode(), "timestamp": stamp}
@@ -42,10 +42,25 @@ def request(body, *, signature=None, age=0):
         headers={"Content-Type": "application/json"},
     )
     try:
-        with urlopen(req, timeout=10) as response:
+        with urlopen(req, timeout=timeout) as response:
             return response.status, json.load(response)
     except HTTPError as error:
         return error.code, json.load(error)
+
+
+class ReadinessTest(unittest.TestCase):
+    def test_waits_for_active_webhook(self):
+        deadline = time.monotonic() + 90
+        last_result = None
+        while time.monotonic() < deadline:
+            try:
+                last_result = request("{}", signature="", timeout=3)
+                if last_result == (401, {"error": "unauthorized"}):
+                    return
+            except (URLError, TimeoutError, json.JSONDecodeError) as error:
+                last_result = type(error).__name__
+            time.sleep(2)
+        self.fail(f"Webhook did not become ready: {last_result!r}")
 
 
 class WorkflowTest(unittest.TestCase):
