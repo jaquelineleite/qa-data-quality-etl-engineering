@@ -94,3 +94,47 @@ jobs:
         if: always()
         run: |
           docker compose down -v
+
+  n8n-integration:
+    name: Integração real com n8n
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: integrations/n8n
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Configurar segredo efêmero
+        run: |
+          secret="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+          echo "::add-mask::$secret"
+          echo "ETL_WEBHOOK_SECRET=$secret" >> "$GITHUB_ENV"
+      - name: Importar e publicar o workflow
+        run: |
+          docker compose run --rm --no-deps n8n import:workflow --input=/workflows/etl-review.json
+          docker compose run --rm --no-deps n8n publish:workflow --id=EtlReviewLocal01
+          docker compose up -d
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 2 --max-time 3 http://127.0.0.1:5678/healthz/readiness
+      - name: Exercitar o fluxo através do n8n
+        run: |
+          set -o pipefail
+          python -m unittest -v smoke.WorkflowTest 2>&1 | tee workflow-tests.log
+          docker compose stop etl-webhook
+          python -m unittest -v smoke.UnavailableTest 2>&1 | tee -a workflow-tests.log
+      - name: Publicar evidências
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: n8n-integration-evidence
+          path: integrations/n8n/workflow-tests.log
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Mostrar diagnóstico dos containers
+        if: failure()
+        run: docker compose logs --tail 80
+      - name: Remover serviços descartáveis
+        if: always()
+        run: docker compose down -v

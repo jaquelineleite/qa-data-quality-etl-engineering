@@ -558,3 +558,7 @@ Quality Assurance | Quality Engineering | Test Automation | Data Quality
 ## Matriz de qualidade
 
 [Consultar a matriz e as evidências](docs/matriz-de-qualidade.md).
+
+## Integração n8n
+
+[Fluxo de revisão de incidentes](docs/n8n.md).
