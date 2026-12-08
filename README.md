@@ -17,6 +17,10 @@ O cenário simula uma plataforma de transações financeiras em que dados passam
 
 [Publicação revisada de incidentes](docs/jira.md).
 
+## Backlog e rastreabilidade
+
+[Backlog auditado e evidências de qualidade](docs/backlog.md).
+
 ## Arquitetura
 
 ```mermaid

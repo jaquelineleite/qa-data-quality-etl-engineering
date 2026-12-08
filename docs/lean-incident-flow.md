@@ -49,7 +49,7 @@ flowchart TD
  K --> J
 ```
 
-A aprovação do rascunho não substitui autorização de publicação. Webhook, orquestração e métricas são itens futuros P0-02 a P0-04. n8n e Jira são extensões P1. Não enviar IDs de transação ou credenciais a classificadores. Falhas de autenticação não são repetidas.
+A aprovação do rascunho não substitui autorização de publicação. A [orquestração](incident-orchestration.md), o [webhook](incident-webhook.md) e as [métricas](incident-metrics.md) correspondem a P0-02 a P0-04. [n8n](n8n.md) e [Jira](jira.md) são as integrações P1 do laboratório. Não enviar IDs de transação ou credenciais a classificadores. Falhas de autenticação não são repetidas.
 
 ## Indicadores propostos
 
@@ -69,4 +69,4 @@ Denominador zero: não aplicável. Medir baseline AS-IS e TO-BE com mesma massa 
 - Desperdícios identificados com hipóteses diferenciadas de evidências.
 - Indicadores definidos sem resultados fabricados.
 - P0-02 reutiliza os conectores P2; P0-03 depende de contrato de entrada; P0-04 instrumenta o fluxo e valida seus resultados.
-- Validação real ServiceNow e classificador LLM permanece pendente.
+- A validação em um tenant real ServiceNow e com um classificador LLM remoto permanece pendente.
