@@ -117,7 +117,7 @@ jobs:
           docker compose run --rm --no-deps n8n import:workflow --input=/workflows/etl-review.json
           docker compose run --rm --no-deps n8n publish:workflow --id=EtlReviewLocal01
           docker compose up -d
-          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 2 --max-time 3 http://127.0.0.1:5678/healthz/readiness
+          python -m unittest -v smoke.ReadinessTest
       - name: Exercitar o fluxo através do n8n
         run: |
           set -o pipefail
