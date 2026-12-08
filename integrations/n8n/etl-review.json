@@ -21,11 +21,28 @@
       "webhookId": "6a43c5c8-18fd-4f3a-8477-63834d0971a3"
     },
     {
+      "name": "Decode signed bytes",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        250,
+        0
+      ],
+      "id": "6423ac22-9b5b-4859-a982-cdb5f64b6f8e",
+      "parameters": {
+        "operation": "toBinary",
+        "sourceProperty": "body.body_base64",
+        "options": {
+          "mimeType": "application/json"
+        }
+      }
+    },
+    {
       "name": "Forward to ETL",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        250,
+        500,
         0
       ],
       "id": "964ffd03-748d-47a0-b783-641d1316dc63",
@@ -37,18 +54,16 @@
           "parameters": [
             {
               "name": "X-Webhook-Timestamp",
-              "value": "={{ String($json.body?.timestamp ?? '') }}"
+              "value": "={{ String($('Receive signed envelope').item.json.body?.timestamp ?? '') }}"
             },
             {
               "name": "X-Webhook-Signature",
-              "value": "={{ String($json.body?.signature ?? '') }}"
+              "value": "={{ String($('Receive signed envelope').item.json.body?.signature ?? '') }}"
             }
           ]
         },
         "sendBody": true,
-        "contentType": "raw",
-        "rawContentType": "application/json",
-        "body": "={{ typeof $json.body?.body === 'string' ? $json.body.body : '' }}",
+        "contentType": "binaryData",
         "options": {
           "timeout": 5000,
           "redirect": {
@@ -63,7 +78,8 @@
               "responseFormat": "json"
             }
           }
-        }
+        },
+        "inputDataFieldName": "data"
       },
       "onError": "continueRegularOutput"
     },
@@ -72,7 +88,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.4,
       "position": [
-        500,
+        750,
         0
       ],
       "id": "6dc4913f-c61f-4c13-8d2e-4986d6e7df1e",
@@ -90,7 +106,7 @@
       "main": [
         [
           {
-            "node": "Forward to ETL",
+            "node": "Decode signed bytes",
             "type": "main",
             "index": 0
           }
@@ -102,6 +118,17 @@
         [
           {
             "node": "Return ETL result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decode signed bytes": {
+      "main": [
+        [
+          {
+            "node": "Forward to ETL",
             "type": "main",
             "index": 0
           }

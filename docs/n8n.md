@@ -1,6 +1,6 @@
 # P1-01 · Revisão de incidentes pelo n8n
 
-O workflow [exportado](../integrations/n8n/etl-review.json) recebe um envelope JSON em `POST /webhook/etl-review`. O emissor gera `timestamp` e `signature` conforme o [contrato HMAC](incident-webhook.md) e coloca o JSON já serializado em `body` como string. O n8n encaminha essa string ao `POST /webhooks/etl` sem serializá-la novamente. A assinatura continua a ser verificada no Python, que aplica a janela de 300 segundos, o limite de 64 KiB e as validações do relatório.
+O workflow [exportado](../integrations/n8n/etl-review.json) recebe um envelope JSON em `POST /webhook/etl-review`. O emissor gera `timestamp` e `signature` conforme o [contrato HMAC](incident-webhook.md) e coloca os bytes UTF-8 assinados em `body_base64`, codificados em Base64. O n8n decodifica o envelope e encaminha os mesmos bytes ao `POST /webhooks/etl` como `application/json`. A assinatura continua a ser verificada no Python, que aplica a janela de 300 segundos, o limite de 64 KiB e as validações do relatório.
 
 O destino HTTP é fixado no workflow. O n8n não recebe o segredo HMAC. O serviço ETL responde `skipped` ou `review_required` e contabiliza o fluxo com as [métricas existentes](incident-metrics.md). Rejeições HTTP são devolvidas ao emissor. Erro de transporte ou timeout no encaminhamento retorna `503`. A publicação no ServiceNow depende do fluxo separado de [revisão e autorização](incident-orchestration.md).
 

@@ -1,4 +1,5 @@
 """Exercise the real n8n webhook and its Python downstream over HTTP."""
+import base64
 import hashlib
 import hmac
 import json
@@ -30,7 +31,7 @@ def audit_result(status):
 def request(body, *, signature=None, age=0):
     stamp = str(int(time.time()) - age)
     secret = os.environ["ETL_WEBHOOK_SECRET"].encode()
-    envelope = {"body": body, "timestamp": stamp}
+    envelope = {"body_base64": base64.b64encode(body.encode()).decode(), "timestamp": stamp}
     if signature != "":
         envelope["signature"] = signature or hmac.new(
             secret, (stamp + "." + body).encode(), hashlib.sha256
@@ -49,7 +50,7 @@ def request(body, *, signature=None, age=0):
 
 class WorkflowTest(unittest.TestCase):
     def test_skips_successful_audit(self):
-        self.assertEqual(request(json.dumps(audit_result("PASSED"))), (200, {"status": "skipped"}))
+        self.assertEqual(request(json.dumps(audit_result("PASSED"), indent=2)), (200, {"status": "skipped"}))
 
     def test_failed_audit_requires_review(self):
         code, result = request(json.dumps(audit_result("FAILED")))
