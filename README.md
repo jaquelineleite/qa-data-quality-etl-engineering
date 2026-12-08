@@ -13,6 +13,10 @@ O cenário simula uma plataforma de transações financeiras em que dados passam
 
 ---
 
+## Integração Jira
+
+[Publicação revisada de incidentes](docs/jira.md).
+
 ## Arquitetura
 
 ```mermaid
