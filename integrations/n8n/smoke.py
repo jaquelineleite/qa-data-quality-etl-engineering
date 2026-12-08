@@ -6,7 +6,7 @@ import json
 import os
 import time
 import unittest
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 BASE_URL = "http://127.0.0.1:5678"
@@ -57,7 +57,7 @@ class ReadinessTest(unittest.TestCase):
                 last_result = request("{}", signature="", timeout=3)
                 if last_result == (401, {"error": "unauthorized"}):
                     return
-            except (URLError, TimeoutError, json.JSONDecodeError) as error:
+            except (OSError, json.JSONDecodeError) as error:
                 last_result = type(error).__name__
             time.sleep(2)
         self.fail(f"Webhook did not become ready: {last_result!r}")
