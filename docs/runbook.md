@@ -34,3 +34,24 @@ Para reproduzir o CI completo, siga a ordem do [workflow](../.github/workflows/d
 | Incidente de integração | Registre identificador, etapa, horário e resultado. Consulte [orquestração](incident-orchestration.md) e [retentativas](retry-backoff.md) antes de reenviar. Preserve os identificadores usados na correlação. |
 
 Evite apagar o volume durante o diagnóstico. Para reverter código, proponha um PR de reversão e valide em uma cópia isolada da massa. Antes de qualquer restauração de banco, preserve as evidências e valide a origem do backup. O [ADR](adr/README.md) detalha o risco de saídas parciais.
+
+## Ambiente, evidências e dependências
+
+Use Python 3.12, como no CI. Em Bash, crie e ative o ambiente antes de instalar as dependências:
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+```
+
+O Compose usa os valores padrão da configuração de laboratório ou lê as substituições do ambiente. Para executar os scripts Python com configuração personalizada, exporte `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` e `DB_PASSWORD` também no shell que os inicia. Confira a prontidão pelo script de espera e preserve as saídas do pipeline e `reports/etl-audit.json` antes de repetir uma carga. As integrações reais de Jira e ServiceNow requerem acesso e credenciais conforme seus guias. O smoke do n8n usa um segredo efêmero e os serviços definidos no workflow.
+
+No CI, compare o SHA e o primeiro passo que falhou. O job de dados publica `data-quality-test-evidence` com HTML, auditoria, métricas e benchmark. O job n8n publica `n8n-integration-evidence` quando o log foi gerado. Preserve os artefatos disponíveis e registre quais estágios ficaram sem evidência.
+
+## Rede do Codex e recuperação do ETL
+
+No mesmo ambiente Codex, as chamadas do laboratório de IA a serviços públicos apresentaram `EAI_AGAIN` e HTTP 403 no CONNECT do proxy. Esse diagnóstico se refere àquelas chamadas. Para uma falha de instalação ou pull neste repositório, verifique o hostname da operação, a resolução DNS e a política efetiva. Use o próprio cliente da operação para testar o acesso: `pip` para dependências e `docker compose pull` para imagens. O daemon Docker pode usar uma rota diferente da usada pelo shell. Para o Postgres local, confirme o estado do container e a prontidão antes de investigar schemas, carga e asserts.
+
+Em divergência de dados, pause a promoção e preserve a origem, as saídas parciais, a quarentena e o relatório de auditoria. Registre o SHA, a etapa, o horário e o identificador da execução. Após restaurar configuração ou código compatível, faça a reexecução isolada com a mesma massa, confirme contagens e reconciliação e só então retome a promoção. Para uma restauração de banco, valide o backup em uma instância separada antes de substituir qualquer estado persistido.
+
+Se o log do PostgreSQL mostrar `Permission denied` em `/docker-entrypoint-initdb.d` no Docker do Codex, verifique as permissões de leitura e travessia do bind mount para o usuário do banco. Na validação local, a inicialização funcionou com uma cópia legível dos SQLs em diretório temporário, montada somente para leitura por um override do Compose e com um volume novo de laboratório. Um volume parcialmente inicializado pode impedir a reaplicação automática dos scripts. Preserve o volume anterior para análise.
