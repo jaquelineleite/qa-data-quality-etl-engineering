@@ -3,13 +3,17 @@ name: Jira Cloud homologation
 on:
   workflow_dispatch:
     inputs:
+      preflight_only:
+        description: "Check Jira create metadata using GET only"
+        default: false
+        type: boolean
       scope:
-        description: "Unique jira-smoke- scope (use once)"
-        required: true
+        description: "Unique jira-smoke- scope (required for publication)"
+        required: false
         type: string
       approval_digest:
-        description: "Digest of the reviewed synthetic audit for this scope"
-        required: true
+        description: "Reviewed audit digest (required for publication)"
+        required: false
         type: string
 
 permissions:
@@ -39,9 +43,11 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install pytest
+        if: ${{ !inputs.preflight_only }}
         run: python -m pip install pytest
-      - name: Run approved Jira Cloud smoke
+      - name: Check Jira Cloud or run approved smoke
         env:
+          JIRA_PREFLIGHT_ONLY: ${{ inputs.preflight_only }}
           JIRA_LIVE_TEST: "1"
           JIRA_SMOKE_SCOPE: ${{ inputs.scope }}
           JIRA_SMOKE_APPROVAL: ${{ inputs.approval_digest }}
@@ -51,9 +57,14 @@ jobs:
           JIRA_PROJECT_KEY: ${{ secrets.JIRA_PROJECT_KEY || vars.JIRA_PROJECT_KEY }}
           JIRA_ISSUE_TYPE_ID: ${{ secrets.JIRA_ISSUE_TYPE_ID || vars.JIRA_ISSUE_TYPE_ID }}
           JIRA_HIGH_PRIORITY_ID: ${{ secrets.JIRA_HIGH_PRIORITY_ID || vars.JIRA_HIGH_PRIORITY_ID }}
-        run: python -m pytest tests/homologation/test_jira_cloud.py --tb=short -rP -o junit_logging=system-out --junitxml=reports/jira-cloud.xml
+        run: |
+          if [ "$JIRA_PREFLIGHT_ONLY" = true ]; then
+            python -m etl.jira --check-create-configuration
+          else
+            python -m pytest tests/homologation/test_jira_cloud.py --tb=short -rP -o junit_logging=system-out --junitxml=reports/jira-cloud.xml
+          fi
       - name: Upload Jira smoke evidence
-        if: always()
+        if: ${{ always() && !inputs.preflight_only }}
         uses: actions/upload-artifact@v4
         with:
           name: jira-cloud-evidence
