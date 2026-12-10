@@ -162,3 +162,39 @@ def test_no_external_call_when_audit_passes():
         publish=True, publisher=lambda *_: pytest.fail("Unexpected external call"),
     )
     assert result == {"status": "skipped"}
+
+
+def test_get_issue_reads_contract_fields(jira):
+    client, calls, responses, _ = jira
+    fields = client.issue_fields("etl-test", AUDIT)
+    responses.append((200, {}, {"key": "ETL-42", "fields": fields}))
+    assert client.get_issue("ETL-42") == fields
+    method, url, _, body = calls[0]
+    assert method == "GET" and body is None
+    parsed = urlsplit(url)
+    assert parsed.path == "/rest/api/3/issue/ETL-42"
+    assert set(parse_qs(parsed.query)["fields"][0].split(",")) == set(fields)
+
+
+@pytest.mark.parametrize("issue", [
+    {"key": "ETL-43", "fields": {}},
+    {"key": "ETL-42", "fields": []},
+])
+def test_get_issue_rejects_invalid_response(jira, issue):
+    client, _, responses, _ = jira
+    responses.append((200, {}, issue))
+    with pytest.raises(JiraError, match="Invalid Jira issue response"):
+        client.get_issue("ETL-42")
+
+
+@pytest.mark.parametrize("lookup", [
+    {"issues": [], "nextPageToken": "next"},
+    {"issues": [{"key": "ETL-42"}], "isLast": False},
+    {"issues": [{"key": "ETL-42"}, {"key": "ETL-43"}], "isLast": True},
+])
+def test_unconfirmed_lookup_blocks_publication(jira, tmp_path, lookup):
+    client, calls, responses, _ = jira
+    responses.append((200, {}, lookup))
+    with pytest.raises(JiraError, match="Invalid or ambiguous Jira lookup"):
+        publish_incident(AUDIT, "batch", ledger_path=tmp_path / "jira.db", client=client)
+    assert [call[0] for call in calls] == ["GET"]

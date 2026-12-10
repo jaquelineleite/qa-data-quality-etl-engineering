@@ -8,8 +8,9 @@ import re
 import sqlite3
 import time
 from contextlib import closing
+from http.client import HTTPException
 from pathlib import Path
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, build_opener
 
@@ -18,6 +19,7 @@ from etl.servicenow import NoRedirect, retry_delay
 
 RETRYABLE_READ_STATUS = {429, 500, 502, 503, 504}
 MAX_RESPONSE_BYTES = 65536
+ISSUE_FIELDS = "project,issuetype,priority,summary,labels,description"
 
 
 class JiraError(RuntimeError):
@@ -27,7 +29,11 @@ class JiraError(RuntimeError):
 class JiraClient:
     def __init__(self, *, opener=None, sleep=time.sleep):
         self.url = os.environ.get("JIRA_URL", "").rstrip("/")
-        parsed = urlsplit(self.url)
+        try:
+            parsed = urlsplit(self.url)
+            port = parsed.port
+        except ValueError:
+            raise JiraError("Invalid Jira configuration") from None
         user = os.environ.get("JIRA_USER", "")
         token = os.environ.get("JIRA_API_TOKEN", "")
         self.project = os.environ.get("JIRA_PROJECT_KEY", "")
@@ -35,6 +41,7 @@ class JiraClient:
         self.priority = os.environ.get("JIRA_HIGH_PRIORITY_ID", "")
         if (parsed.scheme != "https" or not parsed.hostname or parsed.username
                 or parsed.password or parsed.path or parsed.query or parsed.fragment
+                or port == 0
                 or not user or not token or not re.fullmatch(r"[A-Z][A-Z0-9]{1,19}", self.project)
                 or not self.issue_type.isdecimal() or not self.priority.isdecimal()):
             raise JiraError("Invalid Jira configuration")
@@ -65,7 +72,7 @@ class JiraClient:
                 error.close()
                 if status not in RETRYABLE_READ_STATUS or attempt + 1 == attempts or delay > 30:
                     raise JiraError(f"Jira HTTP {status}") from None
-            except (URLError, TimeoutError):
+            except (OSError, HTTPException):
                 if attempt + 1 == attempts:
                     raise JiraError("Jira transport unavailable") from None
             except ValueError:
@@ -75,8 +82,10 @@ class JiraClient:
     def search(self, label):
         jql = f'project = "{self.project}" AND labels = "{label}"'
         params = urlencode({"jql": jql, "fields": "key", "maxResults": 2})
-        issues = self.request("GET", "/rest/api/3/search/jql?" + params).get("issues")
-        if not isinstance(issues, list) or len(issues) > 1:
+        result = self.request("GET", "/rest/api/3/search/jql?" + params)
+        issues = result.get("issues")
+        if (not isinstance(issues, list) or len(issues) > 1
+                or result.get("nextPageToken") or result.get("isLast") is False):
             raise JiraError("Invalid or ambiguous Jira lookup")
         if not issues:
             return None
@@ -89,12 +98,25 @@ class JiraClient:
             raise JiraError("Invalid Jira issue key")
         return key
 
+    def get_issue(self, key):
+        key = self.issue_key({"key": key})
+        params = urlencode({"fields": ISSUE_FIELDS})
+        issue = self.request("GET", f"/rest/api/3/issue/{key}?{params}")
+        fields = issue.get("fields")
+        if self.issue_key(issue) != key or not isinstance(fields, dict):
+            raise JiraError("Invalid Jira issue response")
+        return fields
+
     def create(self, label, audit):
+        fields = self.issue_fields(label, audit)
+        return self.issue_key(self.request("POST", "/rest/api/3/issue", {"fields": fields}))
+
+    def issue_fields(self, label, audit):
         evidence = "ETL reconciliation failed. " + " ".join(
             f"{name}: {audit[name]}."
             for name in ("source_records", "staging_records", "warehouse_records", "rejected_records")
         )
-        fields = {
+        return {
             "project": {"key": self.project},
             "issuetype": {"id": self.issue_type},
             "priority": {"id": self.priority},
@@ -104,7 +126,6 @@ class JiraClient:
                 {"type": "paragraph", "content": [{"type": "text", "text": evidence}]}
             ]},
         }
-        return self.issue_key(self.request("POST", "/rest/api/3/issue", {"fields": fields}))
 
 
 def publish_incident(audit, scope, *, ledger_path, client):

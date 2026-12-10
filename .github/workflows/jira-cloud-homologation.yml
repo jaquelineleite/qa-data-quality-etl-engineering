@@ -1,0 +1,62 @@
+name: Jira Cloud homologation
+
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: "Unique jira-smoke- scope (use once)"
+        required: true
+        type: string
+      approval_digest:
+        description: "Digest of the reviewed synthetic audit for this scope"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jira-cloud-homologation
+  cancel-in-progress: false
+
+jobs:
+  jira-cloud:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: jira-homologation
+    steps:
+      - name: Require a fresh dispatch
+        env:
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          if [ "$RUN_ATTEMPT" != 1 ]; then
+            echo "Review a new scope and dispatch a new run."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pytest
+        run: python -m pip install pytest
+      - name: Run approved Jira Cloud smoke
+        env:
+          JIRA_LIVE_TEST: "1"
+          JIRA_SMOKE_SCOPE: ${{ inputs.scope }}
+          JIRA_SMOKE_APPROVAL: ${{ inputs.approval_digest }}
+          JIRA_URL: ${{ vars.JIRA_URL }}
+          JIRA_USER: ${{ secrets.JIRA_USER }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          JIRA_PROJECT_KEY: ${{ vars.JIRA_PROJECT_KEY }}
+          JIRA_ISSUE_TYPE_ID: ${{ vars.JIRA_ISSUE_TYPE_ID }}
+          JIRA_HIGH_PRIORITY_ID: ${{ vars.JIRA_HIGH_PRIORITY_ID }}
+        run: python -m pytest tests/homologation/test_jira_cloud.py --tb=short -rP -o junit_logging=system-out --junitxml=reports/jira-cloud.xml
+      - name: Upload Jira smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jira-cloud-evidence
+          path: reports/jira-cloud.xml
+          if-no-files-found: ignore
+          retention-days: 14
