@@ -140,8 +140,10 @@ class JiraClient:
             raise JiraError("Incomplete Jira create metadata")
 
         payload_fields = {"project", "issuetype", "summary", "description", "priority", "labels"}
-        if not {"summary", "description", "priority", "labels"} <= metadata.keys():
-            raise JiraError("Jira issue type is missing required create fields")
+        missing = {"summary", "description", "priority", "labels"} - metadata.keys()
+        if missing:
+            names = ", ".join(sorted(missing))
+            raise JiraError(f"Jira issue type is missing required create fields: {names}")
         if any(field.get("required") is True and field.get("hasDefaultValue") is not True
                for key, field in metadata.items() if key not in payload_fields):
             raise JiraError("Jira issue type requires additional create fields")

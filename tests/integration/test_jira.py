@@ -239,7 +239,7 @@ def test_missing_create_permission_stops_before_metadata(jira):
 
 
 @pytest.mark.parametrize(("field", "message"), [
-    ({"fieldId": "other"}, "missing required create fields"),
+    ({"fieldId": "other"}, "missing required create fields: labels$"),
     ({"fieldId": "labels"}, "priority is unavailable"),
 ])
 def test_rejects_missing_labels_or_unavailable_priority(jira, field, message):
