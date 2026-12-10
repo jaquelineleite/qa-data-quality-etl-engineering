@@ -1,5 +1,6 @@
 """Jira Cloud contract tests against a loopback HTTP simulator."""
 import json
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from urllib.parse import parse_qs, urlsplit
@@ -7,6 +8,7 @@ from urllib.request import Request, build_opener
 
 import pytest
 
+from etl import jira as jira_module
 from etl.incident_flow import run_flow
 from etl.jira import JiraClient, JiraError, publish_incident
 from etl.servicenow import NoRedirect
@@ -222,6 +224,47 @@ def test_checks_jira_create_metadata_and_permissions(jira):
     assert parse_qs(paths[1].query)["permissions"] == ["BROWSE_PROJECTS,CREATE_ISSUES"]
     assert paths[2].path == "/rest/api/3/issue/createmeta/ETL/issuetypes/101"
     assert parse_qs(paths[3].query)["startAt"] == ["2"]
+
+
+@pytest.mark.parametrize("has_priority", [True, False])
+def test_read_only_cli_checks_metadata_without_scope_or_digest(
+    jira, monkeypatch, capsys, has_priority
+):
+    client, calls, responses, _ = jira
+    client.url = "https://tenant.atlassian.net"
+    monkeypatch.setattr(jira_module, "JiraClient", lambda: client)
+    monkeypatch.setattr(sys, "argv", ["jira", "--check-create-configuration"])
+    fields = [{"fieldId": key} for key in ("summary", "description", "labels")]
+    if has_priority:
+        fields.append({"fieldId": "priority", "allowedValues": [{"id": "2"}]})
+    responses.extend([
+        (200, {}, {"key": "ETL"}),
+        (200, {}, {"permissions": {
+            "BROWSE_PROJECTS": {"havePermission": True},
+            "CREATE_ISSUES": {"havePermission": True},
+        }}),
+        (200, {}, {"startAt": 0, "total": len(fields), "results": fields}),
+    ])
+
+    if has_priority:
+        assert jira_module.main() == 0
+        assert "Jira Cloud preflight passed" in capsys.readouterr().out
+    else:
+        with pytest.raises(SystemExit) as error:
+            jira_module.main()
+        assert error.value.code == 1
+        assert capsys.readouterr().err == "Jira issue type is missing required create fields: priority\n"
+
+    assert len(calls) == 3
+    assert all(method == "GET" and payload is None for method, _, _, payload in calls)
+
+
+def test_read_only_cli_cannot_publish(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["jira", "--check-create-configuration", "--publish"])
+    monkeypatch.setattr(jira_module, "JiraClient", lambda: pytest.fail("Unexpected Jira client"))
+    with pytest.raises(SystemExit) as error:
+        jira_module.main()
+    assert error.value.code == 2
 
 
 def test_missing_create_permission_stops_before_metadata(jira):

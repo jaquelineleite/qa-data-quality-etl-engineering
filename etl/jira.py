@@ -216,10 +216,25 @@ def publish_incident(audit, scope, *, ledger_path, client):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--audit", default="reports/etl-audit.json")
-    parser.add_argument("--scope", required=True)
+    parser.add_argument("--scope")
     parser.add_argument("--approve-digest")
-    parser.add_argument("--publish", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--publish", action="store_true")
+    mode.add_argument("--check-create-configuration", action="store_true",
+                      help="Check Jira create fields using only GET requests")
     args = parser.parse_args()
+    if args.check_create_configuration:
+        try:
+            client = JiraClient()
+            if not urlsplit(client.url).hostname.endswith(".atlassian.net"):
+                raise JiraError("Configure the HTTPS origin of the Jira Cloud test tenant")
+            client.check_create_configuration()
+        except JiraError as error:
+            parser.exit(1, f"{error}\n")
+        print("Jira Cloud preflight passed: project, permissions, issue type, priority and labels")
+        return 0
+    if args.scope is None:
+        parser.error("--scope is required unless checking create configuration")
     publication = {}
 
     def publisher(audit, scope):

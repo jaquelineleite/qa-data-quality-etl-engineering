@@ -39,3 +39,11 @@ Os 12 itens confirmados estão **integrados**. A [execução pós-merge na main]
 - **Inteligência artificial.** O caminho local de geração de rascunhos é determinístico. Validação com um provedor remoto de LLM depende de configuração e credencial externa. Agentes e MCP têm evidência no laboratório de IA, fora do escopo ETL.
 
 Como evolução futura, avaliar a reconciliação concorrente entre múltiplos emissores do Jira e validar configurações específicas de cada tenant em ambiente de homologação.
+
+## Homologações pendentes
+
+| Etapa | Estado e evidência |
+| --- | --- |
+| Jira Cloud | PRs [#16](https://github.com/jaquelineleite/qa-data-quality-etl-engineering/pull/16), [#17](https://github.com/jaquelineleite/qa-data-quality-etl-engineering/pull/17) e [#18](https://github.com/jaquelineleite/qa-data-quality-etl-engineering/pull/18) integrados. [CI da main](https://github.com/jaquelineleite/qa-data-quality-etl-engineering/actions/runs/48635496122) aprovado. [Homologação 48635879137](https://github.com/jaquelineleite/qa-data-quality-etl-engineering/actions/runs/48635879137) bloqueada antes do POST por ausência de `priority` nos metadados de criação. [Diagnóstico e procedimento no Jira](jira.md#campo-priority-no-laboratório-kan). |
+| ServiceNow PDI | Adaptador e regressão simulada disponíveis. PDI, validação real e cobertura de concorrência pendentes. Início após estabilização do Jira e autorização da responsável. |
+| E2E com PostgreSQL e n8n | CI valida PostgreSQL e o webhook até o rascunho. Publicação aprovada de ponta a ponta e suas evidências pendentes. Início após aprovação e merge da entrega ServiceNow. |
