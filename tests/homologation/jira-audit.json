@@ -1,0 +1,10 @@
+{
+  "source_records": 5,
+  "staging_records": 4,
+  "warehouse_records": 3,
+  "rejected_records": 1,
+  "missing_in_warehouse": ["synthetic-transaction"],
+  "extra_in_warehouse": [],
+  "execution_timestamp_utc": "2026-01-01T00:00:00+00:00",
+  "reconciliation_status": "FAILED"
+}
