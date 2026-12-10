@@ -198,3 +198,93 @@ def test_unconfirmed_lookup_blocks_publication(jira, tmp_path, lookup):
     with pytest.raises(JiraError, match="Invalid or ambiguous Jira lookup"):
         publish_incident(AUDIT, "batch", ledger_path=tmp_path / "jira.db", client=client)
     assert [call[0] for call in calls] == ["GET"]
+
+
+def test_checks_jira_create_metadata_and_permissions(jira):
+    client, calls, responses, _ = jira
+    responses.extend([
+        (200, {}, {"key": "ETL"}),
+        (200, {}, {"permissions": {
+            "BROWSE_PROJECTS": {"havePermission": True},
+            "CREATE_ISSUES": {"havePermission": True},
+        }}),
+        (200, {}, {"startAt": 0, "total": 4, "fields": [
+            {"fieldId": "summary"}, {"fieldId": "description"},
+        ]}),
+        (200, {}, {"startAt": 2, "total": 4, "results": [
+            {"fieldId": "labels"}, {"fieldId": "priority", "allowedValues": [{"id": "2"}]},
+        ]}),
+    ])
+    client.check_create_configuration()
+    paths = [urlsplit(call[1]) for call in calls]
+    assert [call[0] for call in calls] == ["GET"] * 4
+    assert paths[0].path == "/rest/api/3/project/ETL"
+    assert parse_qs(paths[1].query)["permissions"] == ["BROWSE_PROJECTS,CREATE_ISSUES"]
+    assert paths[2].path == "/rest/api/3/issue/createmeta/ETL/issuetypes/101"
+    assert parse_qs(paths[3].query)["startAt"] == ["2"]
+
+
+def test_missing_create_permission_stops_before_metadata(jira):
+    client, calls, responses, _ = jira
+    responses.extend([
+        (200, {}, {"key": "ETL"}),
+        (200, {}, {"permissions": {
+            "BROWSE_PROJECTS": {"havePermission": True},
+            "CREATE_ISSUES": {"havePermission": False},
+        }}),
+    ])
+    with pytest.raises(JiraError, match="requires Browse Projects and Create Issues"):
+        client.check_create_configuration()
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize(("field", "message"), [
+    ({"fieldId": "other"}, "missing required create fields"),
+    ({"fieldId": "labels"}, "priority is unavailable"),
+])
+def test_rejects_missing_labels_or_unavailable_priority(jira, field, message):
+    client, _, responses, _ = jira
+    responses.extend([
+        (200, {}, {"key": "ETL"}),
+        (200, {}, {"permissions": {
+            "BROWSE_PROJECTS": {"havePermission": True},
+            "CREATE_ISSUES": {"havePermission": True},
+        }}),
+        (200, {}, {"startAt": 0, "total": 4, "fields": [
+            {"fieldId": "summary"}, {"fieldId": "description"}, field,
+            {"fieldId": "priority", "allowedValues": [{"id": "9"}]},
+        ]}),
+    ])
+    with pytest.raises(JiraError, match=message):
+        client.check_create_configuration()
+
+
+def test_concurrent_publications_send_one_post(jira, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    client, calls, responses, _ = jira
+    responses.extend([(200, {}, {"issues": []}), (200, {}, {"issues": []}),
+                      (201, {}, {"key": "ETL-42"})])
+    original_search = client.search
+    both_searched = Barrier(2, timeout=5)
+
+    def search(label):
+        result = original_search(label)
+        both_searched.wait()
+        return result
+
+    client.search = search
+
+    def publish():
+        try:
+            return publish_incident(AUDIT, "batch", ledger_path=tmp_path / "jira.db", client=client)
+        except JiraError as error:
+            assert str(error) == "Jira publication pending reconciliation"
+            return None
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(lambda _: publish(), range(2)))
+    assert results.count({"status": "created", "key": "ETL-42"}) == 1
+    assert results.count(None) == 1
+    assert [call[0] for call in calls] == ["GET", "GET", "POST"]

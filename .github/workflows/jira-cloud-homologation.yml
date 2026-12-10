@@ -45,12 +45,12 @@ jobs:
           JIRA_LIVE_TEST: "1"
           JIRA_SMOKE_SCOPE: ${{ inputs.scope }}
           JIRA_SMOKE_APPROVAL: ${{ inputs.approval_digest }}
-          JIRA_URL: ${{ vars.JIRA_URL }}
+          JIRA_URL: ${{ secrets.JIRA_URL || vars.JIRA_URL }}
           JIRA_USER: ${{ secrets.JIRA_USER }}
           JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
-          JIRA_PROJECT_KEY: ${{ vars.JIRA_PROJECT_KEY }}
-          JIRA_ISSUE_TYPE_ID: ${{ vars.JIRA_ISSUE_TYPE_ID }}
-          JIRA_HIGH_PRIORITY_ID: ${{ vars.JIRA_HIGH_PRIORITY_ID }}
+          JIRA_PROJECT_KEY: ${{ secrets.JIRA_PROJECT_KEY || vars.JIRA_PROJECT_KEY }}
+          JIRA_ISSUE_TYPE_ID: ${{ secrets.JIRA_ISSUE_TYPE_ID || vars.JIRA_ISSUE_TYPE_ID }}
+          JIRA_HIGH_PRIORITY_ID: ${{ secrets.JIRA_HIGH_PRIORITY_ID || vars.JIRA_HIGH_PRIORITY_ID }}
         run: python -m pytest tests/homologation/test_jira_cloud.py --tb=short -rP -o junit_logging=system-out --junitxml=reports/jira-cloud.xml
       - name: Upload Jira smoke evidence
         if: always()
