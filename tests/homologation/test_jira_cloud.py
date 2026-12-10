@@ -32,6 +32,9 @@ def test_reviewed_publication_and_readback(tmp_path):
     if not hostname.endswith(".atlassian.net"):
         pytest.fail("Configure the HTTPS origin of the Jira Cloud test tenant")
 
+    client.check_create_configuration()
+    print("Jira Cloud preflight passed: project, permissions, issue type, priority and labels")
+
     label = "etl-" + hashlib.sha256(scope.encode()).hexdigest()
     ledger_path = tmp_path / "jira.db"
 

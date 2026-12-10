@@ -98,6 +98,61 @@ class JiraClient:
             raise JiraError("Invalid Jira issue key")
         return key
 
+    def check_create_configuration(self):
+        project = self.request("GET", f"/rest/api/3/project/{self.project}")
+        if project.get("key") != self.project:
+            raise JiraError("Invalid Jira project response")
+
+        permission_keys = ("BROWSE_PROJECTS", "CREATE_ISSUES")
+        query = urlencode({"projectKey": self.project,
+                           "permissions": ",".join(permission_keys)})
+        permissions = self.request("GET", "/rest/api/3/mypermissions?" + query).get("permissions")
+        if not isinstance(permissions, dict) or any(
+            not isinstance(permissions.get(key), dict)
+            or permissions[key].get("havePermission") is not True
+            for key in permission_keys
+        ):
+            raise JiraError("Jira project requires Browse Projects and Create Issues")
+
+        path = f"/rest/api/3/issue/createmeta/{self.project}/issuetypes/{self.issue_type}"
+        metadata = {}
+        start = 0
+        for _ in range(10):
+            page = self.request("GET", f"{path}?startAt={start}&maxResults=20")
+            fields = page.get("fields", page.get("results"))
+            total = page.get("total")
+            if (not isinstance(fields, list) or type(total) is not int
+                    or page.get("startAt") != start or total < start + len(fields)):
+                raise JiraError("Invalid Jira create metadata")
+            for field in fields:
+                if not isinstance(field, dict):
+                    raise JiraError("Invalid Jira create metadata")
+                key = field.get("fieldId", field.get("key"))
+                if not isinstance(key, str) or key in metadata:
+                    raise JiraError("Invalid Jira create metadata")
+                metadata[key] = field
+            start += len(fields)
+            if start == total:
+                break
+            if not fields:
+                raise JiraError("Incomplete Jira create metadata")
+        else:
+            raise JiraError("Incomplete Jira create metadata")
+
+        payload_fields = {"project", "issuetype", "summary", "description", "priority", "labels"}
+        if not {"summary", "description", "priority", "labels"} <= metadata.keys():
+            raise JiraError("Jira issue type is missing required create fields")
+        if any(field.get("required") is True and field.get("hasDefaultValue") is not True
+               for key, field in metadata.items() if key not in payload_fields):
+            raise JiraError("Jira issue type requires additional create fields")
+
+        allowed = metadata["priority"].get("allowedValues")
+        if not isinstance(allowed, list) or not any(
+            isinstance(priority, dict) and priority.get("id") == self.priority
+            for priority in allowed
+        ):
+            raise JiraError("Configured Jira priority is unavailable for the issue type")
+
     def get_issue(self, key):
         key = self.issue_key({"key": key})
         params = urlencode({"fields": ISSUE_FIELDS})
