@@ -60,3 +60,9 @@ Se o log do PostgreSQL mostrar `Permission denied` em `/docker-entrypoint-initdb
 
 - **Jira Cloud** já homologado no tenant de teste. A execução criou um chamado sintético, conferiu os campos e confirmou o mesmo chamado no reenvio. [Execução aprovada](https://github.com/jaquelineleite/qa-data-quality-etl-engineering/actions/runs/48664694705)
 - **ServiceNow PDI** requer diagnóstico somente leitura e, após aprovação explícita do rascunho, execução manual de publicação na PDI autorizada. Registre o link de cada execução e concilie qualquer POST sem confirmação antes de repetir. [Procedimento ServiceNow](servicenow.md#homologação-na-pdi)
+
+### Cenário ponta a ponta no CI
+
+No Data Quality CI, o job **Integração real com n8n** carrega dados de teste no PostgreSQL. O cenário induz uma divergência no warehouse dentro de uma transação revertida, envia a auditoria pelo webhook assinado e passa o digest retornado pelo n8n ao fluxo Python de revisão. O teste representa a decisão humana com aprovação explícita, verifica o bloqueio sem aprovação e confirma, no destino ServiceNow simulado, os campos gravados e o retorno do mesmo incidente no reenvio. A evidência fica em `n8n-integration-evidence/workflow-tests.log`.
+
+A evidência de escrita na instância externa está na [homologação autorizada da PDI](https://github.com/jaquelineleite/qa-data-quality-etl-engineering/actions/runs/48837933368).
