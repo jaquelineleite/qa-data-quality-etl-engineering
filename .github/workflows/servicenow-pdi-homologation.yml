@@ -40,6 +40,8 @@ jobs:
       - name: Executar diagnóstico ou publicação aprovada
         env:
           MODE: ${{ inputs.mode }}
+          DISPATCH_ACTOR: ${{ github.actor }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
           SERVICENOW_SMOKE_SCOPE: ${{ inputs.scope }}
           SERVICENOW_SMOKE_APPROVAL: ${{ inputs.approval_digest }}
@@ -47,8 +49,14 @@ jobs:
           SERVICENOW_USER: ${{ secrets.SERVICENOW_USER }}
           SERVICENOW_PASSWORD: ${{ secrets.SERVICENOW_PASSWORD }}
         run: |
-          if [ "$MODE" = publish ] && [ "$RUN_ATTEMPT" != 1 ]; then
-            echo "Reconcile a previous publication before dispatching a new run."
-            exit 1
+          if [ "$MODE" = publish ]; then
+            if [ "$DISPATCH_ACTOR" != "$REPOSITORY_OWNER" ]; then
+              echo "The repository owner must dispatch the approved publication."
+              exit 1
+            fi
+            if [ "$RUN_ATTEMPT" != 1 ]; then
+              echo "Reconcile a previous publication before dispatching a new run."
+              exit 1
+            fi
           fi
           python -m scripts.servicenow_homologation "$MODE"

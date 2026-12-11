@@ -27,7 +27,7 @@ A reserva sobrevive a um POST sem confirmação e impede um novo POST no mesmo b
    python -m scripts.servicenow_homologation draft --scope servicenow-smoke-AAAA-MM-DD-01
    ```
 
-4. Após a aprovação explícita da responsável pelo rascunho para aquela PDI, despache um novo run em `publish` com o mesmo `scope` e o `approval_digest` exibido, que vincula o digest do fluxo aos campos exatos do POST. O smoke verifica o bloqueio sem aprovação, exige um escopo ainda sem incidente, dispara duas publicações simultâneas, relê os campos e confirma o retorno do mesmo incidente no reenvio.
+4. Após a aprovação explícita da responsável pelo rascunho para aquela PDI, a proprietária do repositório deve despachar um novo run em `publish` com o mesmo `scope` e o `approval_digest` exibido, que vincula o digest do fluxo aos campos exatos do POST. O smoke verifica o bloqueio sem aprovação, exige um escopo ainda sem incidente, dispara duas publicações simultâneas, relê os campos e confirma o retorno do mesmo incidente no reenvio.
 5. Registre os links do diagnóstico e do smoke aprovado. Os logs contêm resultados das verificações, sem credenciais, corpos de erro ou identificadores de incidentes.
 
 A regressão simulada em [test_servicenow.py](../tests/integration/test_servicenow.py) roda no Data Quality CI e cobre aprovação, campos, reenvio, corrida, diagnóstico e POST ambíguo. O diagnóstico na PDI comprova acesso de leitura. A homologação real exige um run autorizado em `publish` com sucesso.
