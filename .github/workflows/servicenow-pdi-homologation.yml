@@ -1,0 +1,54 @@
+name: Homologação ServiceNow PDI
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Diagnóstico somente leitura ou publicação aprovada"
+        type: choice
+        default: diagnostic
+        options:
+          - diagnostic
+          - publish
+      scope:
+        description: "Escopo único servicenow-smoke- (publicação)"
+        type: string
+      approval_digest:
+        description: "Digest do rascunho explicitamente aprovado (publicação)"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: servicenow-pdi-homologation
+  cancel-in-progress: false
+
+jobs:
+  servicenow-pdi:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: servicenow-homologation
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Executar diagnóstico ou publicação aprovada
+        env:
+          MODE: ${{ inputs.mode }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          SERVICENOW_SMOKE_SCOPE: ${{ inputs.scope }}
+          SERVICENOW_SMOKE_APPROVAL: ${{ inputs.approval_digest }}
+          SERVICENOW_URL: ${{ secrets.SERVICENOW_URL }}
+          SERVICENOW_USER: ${{ secrets.SERVICENOW_USER }}
+          SERVICENOW_PASSWORD: ${{ secrets.SERVICENOW_PASSWORD }}
+        run: |
+          if [ "$MODE" = publish ] && [ "$RUN_ATTEMPT" != 1 ]; then
+            echo "Reconcile a previous publication before dispatching a new run."
+            exit 1
+          fi
+          python -m scripts.servicenow_homologation "$MODE"

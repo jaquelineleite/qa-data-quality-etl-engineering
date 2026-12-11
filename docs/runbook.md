@@ -55,3 +55,8 @@ No mesmo ambiente Codex, as chamadas do laboratório de IA a serviços públicos
 Em divergência de dados, pause a promoção e preserve a origem, as saídas parciais, a quarentena e o relatório de auditoria. Registre o SHA, a etapa, o horário e o identificador da execução. Após restaurar configuração ou código compatível, faça a reexecução isolada com a mesma massa, confirme contagens e reconciliação e só então retome a promoção. Para uma restauração de banco, valide o backup em uma instância separada antes de substituir qualquer estado persistido.
 
 Se o log do PostgreSQL mostrar `Permission denied` em `/docker-entrypoint-initdb.d` no Docker do Codex, verifique as permissões de leitura e travessia do bind mount para o usuário do banco. Na validação local, a inicialização funcionou com uma cópia legível dos SQLs em diretório temporário, montada somente para leitura por um override do Compose e com um volume novo de laboratório. Um volume parcialmente inicializado pode impedir a reaplicação automática dos scripts. Preserve o volume anterior para análise.
+
+## Homologação de publicação de incidentes
+
+- **Jira Cloud** já homologado no tenant de teste. A execução criou um chamado sintético, conferiu os campos e confirmou o mesmo chamado no reenvio. [Execução aprovada](https://github.com/jaquelineleite/qa-data-quality-etl-engineering/actions/runs/48664694705)
+- **ServiceNow PDI** requer diagnóstico somente leitura e, após aprovação explícita do rascunho, execução manual de publicação na PDI autorizada. Registre o link de cada execução e concilie qualquer POST sem confirmação antes de repetir. [Procedimento ServiceNow](servicenow.md#homologação-na-pdi)
