@@ -40,7 +40,7 @@ Os 12 itens confirmados estão **integrados**. A [execução pós-merge na main]
 
 Como evolução futura, avaliar a reconciliação concorrente entre múltiplos emissores do Jira e validar configurações específicas de cada tenant em ambiente de homologação.
 
-## Homologações pendentes
+## Evidências de homologação e integração
 
 | Etapa | Estado e evidência |
 | --- | --- |

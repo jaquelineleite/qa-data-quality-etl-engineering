@@ -13,13 +13,16 @@ O cenário simula uma plataforma de transações financeiras em que dados passam
 
 ---
 
-## Integração Jira
+## Demonstrações do portfólio
 
-[Publicação revisada de incidentes](docs/jira.md).
+| Demonstração | O que a execução comprova | Evidência |
+|---|---|---|
+| Qualidade e reconciliação | Regras de validação, quarentena e reconciliação entre origem e destino com PostgreSQL. | [Estratégia de qualidade](docs/data-quality-strategy.md) · [CI da main](https://github.com/jaquelineleite/qa-data-quality-etl-engineering/actions/runs/48839420150) |
+| Incidente de uma divergência do ETL | PostgreSQL e n8n reais, webhook assinado, revisão por digest e publicação em um destino ServiceNow simulado. | [Cenário automatizado](tests/e2e/test_postgres_n8n_publication.py) · [Runbook](docs/runbook.md#cenário-ponta-a-ponta-no-ci) |
+| Publicação no Jira Cloud | Chamado sintético publicado após revisão, leitura dos campos gravados e retorno do mesmo chamado no reenvio. | [Guia Jira](docs/jira.md) · [Homologação real](https://github.com/jaquelineleite/qa-data-quality-etl-engineering/actions/runs/48664694705) |
+| Publicação na ServiceNow PDI | Incidente sintético publicado após revisão, leitura dos campos e um único incidente nas tentativas concorrentes com armazenamento compartilhado e no reenvio. | [Guia ServiceNow](docs/servicenow.md) · [Homologação real](https://github.com/jaquelineleite/qa-data-quality-etl-engineering/actions/runs/48837933368) |
 
-## Backlog e rastreabilidade
-
-[Backlog auditado e evidências de qualidade](docs/backlog.md).
+O [backlog auditado](docs/backlog.md) registra o escopo, a rastreabilidade e os limites de cada evidência.
 
 ## Arquitetura
 
