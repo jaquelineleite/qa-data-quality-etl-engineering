@@ -112,6 +112,14 @@ jobs:
           secret="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
           echo "::add-mask::$secret"
           echo "ETL_WEBHOOK_SECRET=$secret" >> "$GITHUB_ENV"
+      - name: Preparar PostgreSQL para o cenário ponta a ponta
+        working-directory: .
+        run: |
+          python -m pip install -r requirements.txt
+          python scripts/generate_excel_data.py
+          docker compose up -d
+          python -m scripts.wait_for_postgres
+          python -m scripts.load_postgres_data
       - name: Importar e publicar o workflow
         run: |
           docker compose run --rm --no-deps n8n import:workflow --input=/workflows/etl-review.json
@@ -119,9 +127,12 @@ jobs:
           docker compose up -d
           python -m unittest -v smoke.ReadinessTest
       - name: Exercitar o fluxo através do n8n
+        env:
+          ETL_E2E: "1"
         run: |
           set -o pipefail
-          python -m unittest -v smoke.WorkflowTest 2>&1 | tee workflow-tests.log
+          (cd ../.. && python -m pytest -s tests/e2e/test_postgres_n8n_publication.py) 2>&1 | tee workflow-tests.log
+          python -m unittest -v smoke.WorkflowTest 2>&1 | tee -a workflow-tests.log
           docker compose stop etl-webhook
           python -m unittest -v smoke.UnavailableTest 2>&1 | tee -a workflow-tests.log
       - name: Publicar evidências
@@ -137,4 +148,8 @@ jobs:
         run: docker compose logs --tail 80
       - name: Remover serviços descartáveis
         if: always()
+        run: docker compose down -v
+      - name: Remover PostgreSQL descartável
+        if: always()
+        working-directory: .
         run: docker compose down -v

@@ -35,7 +35,7 @@ Os 12 itens confirmados estão **integrados**. A [execução pós-merge na main]
 - **Arquitetura e integridade.** A validação e a reconciliação do ETL usam regras documentadas, testes automatizados e PostgreSQL no CI. A orquestração reaproveita o relatório de auditoria e separa o rascunho da publicação autorizada.
 - **Segurança e falhas.** O Python valida o HMAC, a janela temporal e o tamanho do corpo. O n8n encaminha os bytes assinados a um destino fixo. As integrações externas usam configuração por ambiente e mantêm a revisão humana antes da publicação.
 - **Observabilidade e evidências.** A instrumentação do fluxo, os resultados JUnit e os artefatos do GitHub Actions dão evidência reproduzível no laboratório. Tempos e taxas do laboratório dependem da massa e do ambiente de execução.
-- **Integrações.** O CI inicia n8n real em Docker. Jira e ServiceNow têm cobertura automatizada em simulação. A homologação do Jira Cloud foi aprovada. A evidência da ServiceNow PDI depende de execução autorizada.
+- **Integrações.** O CI inicia n8n real em Docker. Jira e ServiceNow têm cobertura automatizada em simulação. A homologação do Jira Cloud foi aprovada. A homologação da ServiceNow PDI foi aprovada.
 - **Inteligência artificial.** O caminho local de geração de rascunhos é determinístico. Validação com um provedor remoto de LLM depende de configuração e credencial externa. Agentes e MCP têm evidência no laboratório de IA, fora do escopo ETL.
 
 Como evolução futura, avaliar a reconciliação concorrente entre múltiplos emissores do Jira e validar configurações específicas de cada tenant em ambiente de homologação.
@@ -45,5 +45,5 @@ Como evolução futura, avaliar a reconciliação concorrente entre múltiplos e
 | Etapa | Estado e evidência |
 | --- | --- |
 | Jira Cloud | Homologado no tenant de teste com chamado sintético, conferência dos campos e reenvio com o mesmo chamado. [Execução aprovada](https://github.com/jaquelineleite/qa-data-quality-etl-engineering/actions/runs/48664694705) · [CI da main](https://github.com/jaquelineleite/qa-data-quality-etl-engineering/actions/runs/48638906918) |
-| ServiceNow PDI | Workflow manual e regressão simulada de aprovação, leitura dos campos, reenvio e concorrência. Pendentes o diagnóstico na PDI e o smoke real após aprovação explícita do rascunho. [Runbook ServiceNow](servicenow.md#homologação-na-pdi) |
-| E2E com PostgreSQL e n8n | CI valida PostgreSQL e o webhook até o rascunho. Publicação aprovada de ponta a ponta e suas evidências pendentes. Início mediante autorização explícita, após a entrega ServiceNow. |
+| ServiceNow PDI | Homologado na PDI com aprovação explícita, conferência dos campos, criação concorrente de um único incidente e reenvio com a mesma correlação. [Diagnóstico](https://github.com/jaquelineleite/qa-data-quality-etl-engineering/actions/runs/48834355586) · [Publicação autorizada](https://github.com/jaquelineleite/qa-data-quality-etl-engineering/actions/runs/48837933368). [Runbook ServiceNow](servicenow.md#homologação-na-pdi) |
+| E2E com PostgreSQL e n8n | O CI consulta PostgreSQL real, envia o resultado ao n8n real e valida revisão por digest, publicação e reenvio com o adaptador ServiceNow e destino simulado. [Cenário automatizado](../tests/e2e/test_postgres_n8n_publication.py). |
