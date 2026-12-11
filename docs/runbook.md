@@ -44,6 +44,18 @@ python3.12 -m venv .venv
 source .venv/bin/activate
 ```
 
+O arquivo [requirements.in](../requirements.in) lista as dependências diretas. O [requirements.txt](../requirements.txt) fixa as versões diretas e transitivas para Python 3.12 e preserva os marcadores de plataforma. O CI e o laboratório instalam esse arquivo com pip. A homologação Jira usa o mesmo arquivo como restrição para instalar apenas Pytest e suas dependências.
+
+Para atualizar o arquivo, use uv 0.13.9 com Python 3.12. Edite `requirements.in` se as dependências diretas mudarem e regenere `requirements.txt`:
+
+```bash
+uv pip compile --universal --python-version 3.12 requirements.in -o requirements.txt
+python -m pip install -r requirements.txt
+python -m pip check
+```
+
+O uv preserva os pins existentes quando são compatíveis. Use `--upgrade-package NOME` para atualizar um pacote deliberadamente, revise o diff e valide o CI em um novo ambiente virtual.
+
 O Compose usa os valores padrão da configuração de laboratório ou lê as substituições do ambiente. Para executar os scripts Python com configuração personalizada, exporte `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` e `DB_PASSWORD` também no shell que os inicia. Confira a prontidão pelo script de espera e preserve as saídas do pipeline e `reports/etl-audit.json` antes de repetir uma carga. As integrações reais de Jira e ServiceNow requerem acesso e credenciais conforme seus guias. O smoke do n8n usa um segredo efêmero e os serviços definidos no workflow.
 
 No CI, compare o SHA e o primeiro passo que falhou. O job de dados publica `data-quality-test-evidence` com HTML, auditoria, métricas e benchmark. O job n8n publica `n8n-integration-evidence` quando o log foi gerado. Preserve os artefatos disponíveis e registre quais estágios ficaram sem evidência.

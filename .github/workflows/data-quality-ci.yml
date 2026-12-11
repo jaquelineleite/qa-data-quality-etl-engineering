@@ -26,8 +26,8 @@ jobs:
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          python -m pip install -r requirements.txt
+          python -m pip check
 
       - name: Generate large dataset
         run: |
@@ -107,6 +107,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
       - name: Configurar segredo efêmero
         run: |
           secret="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
@@ -116,6 +117,7 @@ jobs:
         working-directory: .
         run: |
           python -m pip install -r requirements.txt
+          python -m pip check
           python scripts/generate_excel_data.py
           docker compose up -d
           python -m scripts.wait_for_postgres
