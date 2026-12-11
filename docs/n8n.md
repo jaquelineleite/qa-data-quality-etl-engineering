@@ -18,3 +18,9 @@ python -m unittest -v smoke.WorkflowTest
 Para verificar indisponibilidade, pare apenas o serviço Python com `docker compose stop etl-webhook`, rode `python -m unittest -v smoke.UnavailableTest` e restaure com `docker compose start etl-webhook`.
 
 O [CI](../.github/workflows/data-quality-ci.yml) roda esses cenários contra a instância n8n e o webhook Python em containers descartáveis, com dados sintéticos. Consulte o artefato `n8n-integration-evidence`. A porta do editor e do webhook fica em loopback. O arquivo de execução desabilita a retenção de dados da execução do workflow. A infraestrutura proposta é para laboratório. Use apenas assinaturas recentes e dados de teste. Replay na janela temporal segue limitado ao efeito de geração do rascunho, conforme o contrato do Python.
+
+## Varredura da imagem no CI
+
+O job **Varredura da imagem n8n** lê a referência diretamente do Compose, baixa a variante `linux/amd64` usada pelo runner e verifica os pacotes do sistema e as dependências da imagem local com Trivy. O resumo da execução agrupa as ocorrências por severidade, incluindo as que ainda não têm correção.
+
+O artefato `n8n-image-scan` contém `image.json` com a referência e os digests, `trivy.json` com os achados e `trivy-version.txt` com a versão do scanner e os metadados da base. Para triagem, confira a versão instalada e a versão corrigida de cada pacote. A política inicial registra os achados sem bloquear o CI pela quantidade ou severidade. Falhas de varredura ou relatório inválido fazem o job falhar.

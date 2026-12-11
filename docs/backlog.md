@@ -40,10 +40,11 @@ Os 12 itens confirmados estão **integrados**. A [execução pós-merge na main]
 
 Como evolução futura, avaliar a reconciliação concorrente entre múltiplos emissores do Jira e validar configurações específicas de cada tenant em ambiente de homologação.
 
-## Evidências de homologação e integração
+## Homologações e validações
 
 | Etapa | Estado e evidência |
 | --- | --- |
 | Jira Cloud | Homologado no tenant de teste com chamado sintético, conferência dos campos e reenvio com o mesmo chamado. [Execução aprovada](https://github.com/jaquelineleite/qa-data-quality-etl-engineering/actions/runs/48664694705) · [CI da main](https://github.com/jaquelineleite/qa-data-quality-etl-engineering/actions/runs/48638906918) |
 | ServiceNow PDI | Homologado na PDI com aprovação explícita, conferência dos campos, criação concorrente de um único incidente e reenvio com a mesma correlação. [Diagnóstico](https://github.com/jaquelineleite/qa-data-quality-etl-engineering/actions/runs/48834355586) · [Publicação autorizada](https://github.com/jaquelineleite/qa-data-quality-etl-engineering/actions/runs/48837933368). [Runbook ServiceNow](servicenow.md#homologação-na-pdi) |
 | E2E com PostgreSQL e n8n | O CI consulta PostgreSQL real, envia o resultado ao n8n real e valida revisão por digest, publicação e reenvio com o adaptador ServiceNow e destino simulado. [Cenário automatizado](../tests/e2e/test_postgres_n8n_publication.py). |
+| Varredura da imagem n8n | O Data Quality CI verifica a imagem do Compose com Trivy e publica os achados para triagem. [Varredura no CI](n8n.md#varredura-da-imagem-no-ci) |

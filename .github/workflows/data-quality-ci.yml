@@ -153,3 +153,68 @@ jobs:
         if: always()
         working-directory: .
         run: docker compose down -v
+
+  n8n-image-scan:
+    name: Varredura da imagem n8n
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Resolver e baixar a imagem do Compose
+        id: image
+        run: |
+          set -euo pipefail
+          image="$(docker compose -f integrations/n8n/compose.yml config --no-interpolate --format json |
+            jq -er '.services.n8n.image | strings | select(length > 0)')"
+          docker pull --platform linux/amd64 "$image"
+          mkdir -p reports/n8n-image-scan
+          docker image inspect "$image" |
+            jq --arg reference "$image" '.[0] | {
+              reference: $reference, image_id: .Id, repo_digests: .RepoDigests,
+              os: .Os, architecture: .Architecture
+            }' > reports/n8n-image-scan/image.json
+          image_id="$(jq -er '.image_id | select(test("^sha256:[a-f0-9]{64}$"))' reports/n8n-image-scan/image.json)"
+          echo "id=$image_id" >> "$GITHUB_OUTPUT"
+      - name: Verificar vulnerabilidades na imagem local
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_IMAGE_SRC: docker
+        with:
+          version: v0.77.0
+          image-ref: ${{ steps.image.outputs.id }}
+          scanners: vuln
+          vuln-type: os,library
+          ignore-unfixed: 'false'
+          exit-code: '0'
+          format: json
+          output: reports/n8n-image-scan/trivy.json
+      - name: Validar e resumir o relatório
+        env:
+          TRIVY_CACHE_DIR: ${{ github.workspace }}/.cache/trivy
+        run: |
+          set -euo pipefail
+          report=reports/n8n-image-scan/trivy.json
+          jq -e '.ArtifactType == "container_image" and (.Results | type == "array" and length > 0)' "$report" >/dev/null
+          trivy --version > reports/n8n-image-scan/trivy-version.txt
+          {
+            printf '### Varredura da imagem n8n\n\n'
+            jq -r '"Imagem: `\(.reference)` (\(.os)/\(.architecture))"' reports/n8n-image-scan/image.json
+            printf '\n| Severidade | Ocorrências |\n| --- | ---: |\n'
+            jq -r '[.Results[] | .Vulnerabilities[]?] | group_by(.Severity) |
+              map({key: .[0].Severity, value: length}) | from_entries |
+              . as $counts | ["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"][] |
+              "| \(.) | \($counts[.] // 0) |"' "$report"
+            printf '\nO relatório inclui vulnerabilidades sem correção disponível.\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Publicar evidências da varredura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: n8n-image-scan
+          path: reports/n8n-image-scan/
+          if-no-files-found: ignore
+          retention-days: 14

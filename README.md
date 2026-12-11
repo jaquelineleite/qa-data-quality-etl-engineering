@@ -22,6 +22,8 @@ O cenário simula uma plataforma de transações financeiras em que dados passam
 | Publicação no Jira Cloud | Chamado sintético publicado após revisão, leitura dos campos gravados e retorno do mesmo chamado no reenvio. | [Guia Jira](docs/jira.md) · [Homologação real](https://github.com/jaquelineleite/qa-data-quality-etl-engineering/actions/runs/48664694705) |
 | Publicação na ServiceNow PDI | Incidente sintético publicado após revisão, leitura dos campos e um único incidente nas tentativas concorrentes com armazenamento compartilhado e no reenvio. | [Guia ServiceNow](docs/servicenow.md) · [Homologação real](https://github.com/jaquelineleite/qa-data-quality-etl-engineering/actions/runs/48837933368) |
 
+A [varredura da imagem do n8n](docs/n8n.md#varredura-da-imagem-no-ci) publica os achados para triagem.
+
 O [backlog auditado](docs/backlog.md) registra o escopo, a rastreabilidade e os limites de cada evidência.
 
 ## Arquitetura
